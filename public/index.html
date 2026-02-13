@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
+    <title>ШАШКИ · ГЛОБАЛЬНЫЙ ОНЛАЙН</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        /* ========== ПОЛНЫЙ CSS ИЗ ПРЕДЫДУЩЕЙ ВЕРСИИ ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        :root {
+            --scale-factor: 1;
+        }
+
+        @media (max-width: 1200px) { :root { --scale-factor: 0.9; } }
+        @media (max-width: 900px) { :root { --scale-factor: 0.8; } }
+        @media (max-width: 600px) { :root { --scale-factor: 0.7; } }
+
+        body {
+            background: radial-gradient(circle at 20% 30%, #2b5a2b, #1d3b1d);
+            font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: calc(16px * var(--scale-factor));
+        }
+
+        .game-wrapper {
+            max-width: 1200px;
+            width: 100%;
+            background: #4a3620;
+            padding: calc(24px * var(--scale-factor));
+            border-radius: calc(64px * var(--scale-factor));
+            box-shadow: 0 calc(25px * var(--scale-factor)) calc(35px * var(--scale-factor)) rgba(0,0,0,0.8);
+            border: calc(6px * var(--scale-factor)) solid #b48c5c;
+        }
+
+        .board-section {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: flex-start;
+            gap: calc(30px * var(--scale-factor));
+        }
+
+        .canvas-holder {
+            position: relative;
+            flex: 0 0 auto;
+            width: min(500px, 85vw);
+            height: min(500px, 85vw);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: calc(24px * var(--scale-factor));
+            box-shadow: 0 0 0 calc(8px * var(--scale-factor)) #6b4f32, 0 calc(15px * var(--scale-factor)) calc(30px * var(--scale-factor)) black;
+            cursor: pointer;
+        }
+
+        .control-panel {
+            background: #ddb582;
+            padding: calc(30px * var(--scale-factor)) calc(20px * var(--scale-factor));
+            border-radius: calc(60px * var(--scale-factor));
+            box-shadow: inset 0 calc(-6px * var(--scale-factor)) 0 #7a5a3e, inset 0 calc(4px * var(--scale-factor)) calc(15px * var(--scale-factor)) #ffeac1;
+            border: calc(4px * var(--scale-factor)) solid #5e3e2b;
+            display: flex;
+            flex-direction: column;
+            gap: calc(18px * var(--scale-factor));
+            min-width: 280px;
+            flex: 1 1 300px;
+        }
+
+        .mode-header {
+            font-size: calc(28px * var(--scale-factor));
+            font-weight: 800;
+            color: #302010;
+            text-align: center;
+            text-shadow: calc(2px * var(--scale-factor)) calc(2px * var(--scale-factor)) 0 #ffd9a3;
+            letter-spacing: calc(2px * var(--scale-factor));
+        }
+
+        .nickname-container {
+            background: #2a3a2a;
+            border-radius: calc(30px * var(--scale-factor));
+            padding: calc(15px * var(--scale-factor));
+            margin-bottom: calc(10px * var(--scale-factor));
+        }
+
+        .nickname-input {
+            flex: 1;
+            background: #1e2e1e;
+            border: 2px solid #b48b5a;
+            border-radius: calc(30px * var(--scale-factor));
+            padding: calc(12px * var(--scale-factor)) calc(20px * var(--scale-factor));
+            color: #ffd966;
+            font-size: calc(16px * var(--scale-factor));
+            font-weight: bold;
+            outline: none;
+        }
+
+        .nickname-input:focus {
+            border-color: #ffd966;
+            box-shadow: 0 0 15px rgba(255, 217, 102, 0.5);
+        }
+
+        .mode-btn {
+            background: #fdebd0;
+            border: none;
+            border-radius: calc(50px * var(--scale-factor));
+            padding: calc(16px * var(--scale-factor)) calc(10px * var(--scale-factor));
+            font-size: calc(26px * var(--scale-factor));
+            font-weight: bold;
+            color: #3d2b1a;
+            border-bottom: calc(8px * var(--scale-factor)) solid #7a5a44;
+            border-right: calc(5px * var(--scale-factor)) solid #7a5a44;
+            transition: 0.07s;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: calc(15px * var(--scale-factor));
+            box-shadow: 0 calc(7px * var(--scale-factor)) 0 #4f3a27;
+        }
+
+        .mode-btn.active {
+            border-bottom-width: calc(4px * var(--scale-factor));
+            border-right-width: calc(3px * var(--scale-factor));
+            transform: translateY(calc(5px * var(--scale-factor)));
+            box-shadow: 0 calc(2px * var(--scale-factor)) 0 #4f3a27;
+            background: #ffdcaa;
+        }
+
+        .stats {
+            background: #3b2c1a;
+            border-radius: calc(40px * var(--scale-factor));
+            padding: calc(18px * var(--scale-factor)) calc(20px * var(--scale-factor));
+            color: #fef3c9;
+            display: flex;
+            flex-direction: column;
+            gap: calc(12px * var(--scale-factor));
+            font-size: calc(20px * var(--scale-factor));
+            font-weight: 600;
+            border: calc(3px * var(--scale-factor)) solid #b48b5a;
+            margin-top: calc(10px * var(--scale-factor));
+        }
+
+        .online-menu {
+            background: #3b2c1a;
+            border-radius: calc(40px * var(--scale-factor));
+            padding: calc(20px * var(--scale-factor));
+            color: #fef3c9;
+            border: calc(3px * var(--scale-factor)) solid #b48b5a;
+            display: flex;
+            flex-direction: column;
+            gap: calc(15px * var(--scale-factor));
+        }
+
+        .room-list {
+            background: #2a3a2a;
+            border-radius: calc(20px * var(--scale-factor));
+            padding: calc(15px * var(--scale-factor));
+            max-height: calc(200px * var(--scale-factor));
+            overflow-y: auto;
+        }
+
+        .room-item {
+            background: #1e2e1e;
+            padding: calc(12px * var(--scale-factor));
+            border-radius: calc(15px * var(--scale-factor));
+            margin-bottom: calc(8px * var(--scale-factor));
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #b48b5a;
+            font-size: calc(16px * var(--scale-factor));
+        }
+
+        .room-id {
+            font-family: monospace;
+            font-size: calc(20px * var(--scale-factor));
+            color: #ffd966;
+            background: #2a2a2a;
+            padding: calc(4px * var(--scale-factor)) calc(12px * var(--scale-factor));
+            border-radius: calc(12px * var(--scale-factor));
+        }
+
+        .room-host {
+            color: #a3e0ff;
+            font-size: calc(14px * var(--scale-factor));
+        }
+
+        .server-stats {
+            display: flex;
+            justify-content: space-between;
+            background: #1e2e1e;
+            padding: calc(10px * var(--scale-factor));
+            border-radius: calc(15px * var(--scale-factor));
+            font-size: calc(14px * var(--scale-factor));
+            color: #a3e0ff;
+        }
+
+        .btn {
+            background: #c9653d;
+            border: none;
+            border-radius: calc(30px * var(--scale-factor));
+            padding: calc(12px * var(--scale-factor)) calc(24px * var(--scale-factor));
+            color: white;
+            font-weight: bold;
+            font-size: calc(18px * var(--scale-factor));
+            border-bottom: calc(5px * var(--scale-factor)) solid #733e2a;
+            cursor: pointer;
+            transition: 0.05s;
+        }
+
+        .btn:active {
+            border-bottom-width: calc(2px * var(--scale-factor));
+            transform: translateY(calc(3px * var(--scale-factor)));
+        }
+
+        .btn-green {
+            background: #2e7d5e;
+            border-bottom-color: #1e553f;
+        }
+
+        .input-field {
+            background: #1e2e1e;
+            border: 2px solid #b48b5a;
+            border-radius: calc(30px * var(--scale-factor));
+            padding: calc(12px * var(--scale-factor)) calc(20px * var(--scale-factor));
+            color: #ffd966;
+            font-size: calc(18px * var(--scale-factor));
+            font-family: monospace;
+            width: 100%;
+            outline: none;
+        }
+
+        .input-field:focus {
+            border-color: #ffd966;
+        }
+
+        .room-info {
+            background: #1e3a1e;
+            border-radius: calc(20px * var(--scale-factor));
+            padding: calc(15px * var(--scale-factor));
+            display: flex;
+            flex-direction: column;
+            gap: calc(10px * var(--scale-factor));
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .status {
+            background: #2a3a2a;
+            padding: calc(12px * var(--scale-factor));
+            border-radius: calc(20px * var(--scale-factor));
+            color: #a3e0ff;
+            text-align: center;
+            font-size: calc(18px * var(--scale-factor));
+        }
+
+        .restart-btn {
+            background: #c9653d;
+            border: none;
+            border-radius: calc(50px * var(--scale-factor));
+            padding: calc(14px * var(--scale-factor)) calc(28px * var(--scale-factor));
+            font-size: calc(24px * var(--scale-factor));
+            font-weight: bold;
+            color: white;
+            border-bottom: calc(7px * var(--scale-factor)) solid #733e2a;
+            cursor: pointer;
+            transition: 0.05s;
+            display: flex;
+            gap: calc(12px * var(--scale-factor));
+            align-items: center;
+            justify-content: center;
+        }
+
+        .restart-btn:active {
+            border-bottom-width: calc(2px * var(--scale-factor));
+            transform: translateY(calc(5px * var(--scale-factor)));
+        }
+
+        .victory-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s;
+        }
+
+        .victory-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .victory-card {
+            background: linear-gradient(145deg, #f9e7b3, #d4a373);
+            padding: calc(40px * var(--scale-factor)) calc(50px * var(--scale-factor));
+            border-radius: calc(80px * var(--scale-factor));
+            border: calc(10px * var(--scale-factor)) solid #ffd966;
+            box-shadow: 0 calc(20px * var(--scale-factor)) calc(30px * var(--scale-factor)) #00000066, inset 0 0 calc(20px * var(--scale-factor)) #fff3bf;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            max-width: calc(500px * var(--scale-factor));
+            margin: calc(20px * var(--scale-factor));
+        }
+
+        .victory-overlay.show .victory-card {
+            transform: scale(1);
+        }
+
+        .victory-title {
+            font-size: calc(64px * var(--scale-factor));
+            font-weight: 900;
+            color: #3d2b1a;
+            text-shadow: calc(4px * var(--scale-factor)) calc(4px * var(--scale-factor)) 0 #ffb882;
+            margin-bottom: calc(20px * var(--scale-factor));
+            letter-spacing: calc(6px * var(--scale-factor));
+        }
+
+        .victory-winner {
+            font-size: calc(48px * var(--scale-factor));
+            font-weight: bold;
+            background: #2f2f2f;
+            color: white;
+            padding: calc(20px * var(--scale-factor)) calc(30px * var(--scale-factor));
+            border-radius: calc(60px * var(--scale-factor));
+            display: inline-block;
+            margin: calc(20px * var(--scale-factor)) 0;
+            box-shadow: inset 0 calc(-5px * var(--scale-factor)) 0 #111, 0 calc(10px * var(--scale-factor)) 0 #1a1a1a;
+            border: calc(3px * var(--scale-factor)) solid #ffd966;
+        }
+
+        .victory-white { background: #f0f0f0; color: #222; }
+        .victory-black { background: #1e1e1e; color: #fff; }
+
+        .victory-restart {
+            background: #c9653d;
+            border: none;
+            border-radius: calc(60px * var(--scale-factor));
+            padding: calc(20px * var(--scale-factor)) calc(50px * var(--scale-factor));
+            font-size: calc(36px * var(--scale-factor));
+            font-weight: bold;
+            color: white;
+            border-bottom: calc(10px * var(--scale-factor)) solid #733e2a;
+            margin-top: calc(30px * var(--scale-factor));
+            cursor: pointer;
+            transition: 0.07s;
+            display: inline-flex;
+            gap: calc(20px * var(--scale-factor));
+            align-items: center;
+        }
+
+        .victory-restart:active {
+            border-bottom-width: calc(4px * var(--scale-factor));
+            transform: translateY(calc(6px * var(--scale-factor)));
+        }
+
+        .dot {
+            height: calc(12px * var(--scale-factor));
+            width: calc(12px * var(--scale-factor));
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: calc(8px * var(--scale-factor));
+        }
+        .dot-green { background-color: #58d68d; box-shadow: 0 0 calc(10px * var(--scale-factor)) #58d68d; }
+        .dot-red { background-color: #e74c3c; box-shadow: 0 0 calc(10px * var(--scale-factor)) #e74c3c; }
+        .dot-yellow { background-color: #f1c40f; box-shadow: 0 0 calc(10px * var(--scale-factor)) #f1c40f; }
+
+        * {
+            transition: font-size 0.2s, padding 0.2s, margin 0.2s, gap 0.2s, border-width 0.2s;
+        }
+
+        @media (max-width: 480px) {
+            .canvas-holder { width: 95vw; height: 95vw; }
+            .control-panel { min-width: 100%; }
+            .mode-btn { font-size: 20px; padding: 12px; }
+            .room-item { flex-direction: column; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <div class="board-section">
+            <div class="canvas-holder">
+                <canvas id="checkersCanvas" width="500" height="500"></canvas>
+            </div>
+            <div class="control-panel">
+                <div class="mode-header">⚔️ ШАШКИ</div>
+                
+                <!-- ПОЛЕ ВВОДА НИКНЕЙМА -->
+                <div class="nickname-container">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="color: #ffd966; font-size: calc(1.2rem * var(--scale-factor));">👤</span>
+                        <input type="text" id="nicknameInput" 
+                               class="nickname-input"
+                               placeholder="ВАШ НИКНЕЙМ" 
+                               maxlength="20"
+                               style="flex: 1;">
+                    </div>
+                    <div style="font-size: calc(0.8rem * var(--scale-factor)); color: #a3e0ff; margin-top: 5px; text-align: right;">
+                        💾 Сохраняется автоматически
+                    </div>
+                </div>
+                
+                <button id="mode1p" class="mode-btn active">
+                    🧠 1P · ХАРД
+                </button>
+                <button id="mode2p" class="mode-btn">
+                    👥 2P · локальный
+                </button>
+                <button id="modeOnline" class="mode-btn">
+                    🌐 ОНЛАЙН
+                </button>
+                
+                <!-- ИГРОВОЙ ИНТЕРФЕЙС -->
+                <div id="gameInterface" class="stats">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span id="turnDisplay">⚪ Ход: Белые</span>
+                        <span id="captureHint">🎯</span>
+                    </div>
+                </div>
+                
+                <!-- ОНЛАЙН МЕНЮ -->
+                <div id="onlineMenu" class="online-menu hidden">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: calc(22px * var(--scale-factor)); font-weight: bold;">🌐 КОМНАТЫ</span>
+                        <button id="refreshRoomsBtn" class="btn" style="padding: calc(8px * var(--scale-factor)) calc(16px * var(--scale-factor));">🔄</button>
+                    </div>
+                    
+                    <div id="connectionStatus" class="status">
+                        🔴 Подключение к серверу...
+                    </div>
+                    
+                    <!-- СТАТИСТИКА СЕРВЕРА -->
+                    <div id="serverStats" class="server-stats">
+                        <span>👥 Игроков: <span id="activePlayersCount">0</span></span>
+                        <span>🏠 Комнат: <span id="activeRoomsCount">0</span></span>
+                    </div>
+                    
+                    <div id="roomsListContainer" class="room-list">
+                        Загрузка комнат...
+                    </div>
+                    
+                    <button id="createRoomBtn" class="btn btn-green" style="width: 100%;">
+                        ➕ СОЗДАТЬ КОМНАТУ
+                    </button>
+                    
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="joinRoomInput" class="input-field" 
+                               placeholder="ВВЕДИТЕ ID КОМНАТЫ" maxlength="6">
+                        <button id="joinRoomBtn" class="btn" style="padding: calc(12px * var(--scale-factor)) calc(24px * var(--scale-factor));">➡️</button>
+                    </div>
+                    
+                    <div id="currentRoomInfo" class="room-info hidden">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-size: calc(18px * var(--scale-factor));">🏠 Комната:</span>
+                            <div style="display: flex; gap: 10px;">
+                                <span id="currentRoomId" class="room-id">ABC123</span>
+                                <button id="copyRoomIdBtn" class="btn" style="padding: calc(6px * var(--scale-factor)) calc(12px * var(--scale-factor));">📋</button>
+                            </div>
+                        </div>
+                        <div id="roomStatus" style="color: #ffd966; font-size: calc(16px * var(--scale-factor));">
+                            ⏳ Ожидание игрока...
+                        </div>
+                    </div>
+                    
+                    <button id="leaveRoomBtn" class="btn" style="background: #7f8c8d;">
+                        🚪 ПОКИНУТЬ КОМНАТУ
+                    </button>
+                </div>
+                
+                <button id="restartBtn" class="restart-btn">
+                    ⟳ НОВАЯ ИГРА
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="victoryOverlay" class="victory-overlay">
+        <div class="victory-card">
+            <div class="victory-title">🏆 ПОБЕДА!</div>
+            <div id="victoryWinner" class="victory-winner">⚪ Белые</div>
+            <button id="victoryRestartBtn" class="victory-restart">⟳ ЕЩЁ РАЗ</button>
+        </div>
+    </div>
+
+    <script>
+        (function(){
+            // ========== ЭЛЕМЕНТЫ DOM ==========
+            const canvas = document.getElementById('checkersCanvas');
+            const ctx = canvas.getContext('2d');
+            const turnSpan = document.getElementById('turnDisplay');
+            const captureHint = document.getElementById('captureHint');
+            const victoryOverlay = document.getElementById('victoryOverlay');
+            const victoryWinner = document.getElementById('victoryWinner');
+            
+            const mode1p = document.getElementById('mode1p');
+            const mode2p = document.getElementById('mode2p');
+            const modeOnline = document.getElementById('modeOnline');
+            const gameInterface = document.getElementById('gameInterface');
+            const onlineMenu = document.getElementById('onlineMenu');
+            const restartBtn = document.getElementById('restartBtn');
+            const victoryRestartBtn = document.getElementById('victoryRestartBtn');
+            
+            const nicknameInput = document.getElementById('nicknameInput');
+            const connectionStatus = document.getElementById('connectionStatus');
+            const roomsListContainer = document.getElementById('roomsListContainer');
+            const createRoomBtn = document.getElementById('createRoomBtn');
+            const joinRoomInput = document.getElementById('joinRoomInput');
+            const joinRoomBtn = document.getElementById('joinRoomBtn');
+            const currentRoomInfo = document.getElementById('currentRoomInfo');
+            const currentRoomId = document.getElementById('currentRoomId');
+            const copyRoomIdBtn = document.getElementById('copyRoomIdBtn');
+            const roomStatus = document.getElementById('roomStatus');
+            const leaveRoomBtn = document.getElementById('leaveRoomBtn');
+            const refreshRoomsBtn = document.getElementById('refreshRoomsBtn');
+            const activePlayersCount = document.getElementById('activePlayersCount');
+            const activeRoomsCount = document.getElementById('activeRoomsCount');
+
+            // ========== КОНСТАНТЫ ИГРЫ ==========
+            const BOARD_SIZE = 8;
+            const EMPTY = 0;
+            const WHITE_MAN = 1, WHITE_KING = 2;
+            const BLACK_MAN = 3, BLACK_KING = 4;
+
+            // ========== СОСТОЯНИЕ ИГРЫ ==========
+            let board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(EMPTY));
+            let whiteTurn = true;
+            let selectedRow = -1, selectedCol = -1;
+            let validMoves = [];
+            let currentMode = '1p';
+            let gameOver = false;
+            let isBotThinking = false;
+
+            // ========== СОСТОЯНИЕ ОНЛАЙНА ==========
+            let socket = null;
+            let onlineConnected = false;
+            let myColor = null;
+            let onlineGameActive = false;
+            let currentRoom = null;
+            let isHost = false;
+
+            // ========== ИНИЦИАЛИЗАЦИЯ ДОСКИ ==========
+            function initBoard() {
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        board[r][c] = EMPTY;
+                    }
+                }
+                for (let r = 0; r < 3; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        if ((r + c) % 2 === 1) board[r][c] = BLACK_MAN;
+                    }
+                }
+                for (let r = 5; r < 8; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        if ((r + c) % 2 === 1) board[r][c] = WHITE_MAN;
+                    }
+                }
+                gameOver = false;
+            }
+
+            // ========== ПРОВЕРКИ ФИГУР ==========
+            function isWhite(p) { return p === WHITE_MAN || p === WHITE_KING; }
+            function isBlack(p) { return p === BLACK_MAN || p === BLACK_KING; }
+            function isKing(p) { return p === WHITE_KING || p === BLACK_KING; }
+
+            // ========== ГЕНЕРАЦИЯ ХОДОВ ==========
+            function generateAllMoves(forWhite, onlyCaptures = false, ignoreCaptureRule = false) {
+                const moves = [];
+                let hasAnyCapture = false;
+
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        const piece = board[r][c];
+                        if (piece === EMPTY) continue;
+                        if (forWhite && !isWhite(piece)) continue;
+                        if (!forWhite && !isBlack(piece)) continue;
+
+                        const dirs = isKing(piece) ? [[-1,-1],[-1,1],[1,-1],[1,1]] : 
+                                    (forWhite ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]]);
+                        
+                        for (let [dr, dc] of dirs) {
+                            const jr = r + dr, jc = c + dc;
+                            const nr = r + dr*2, nc = c + dc*2;
+                            if (nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && board[nr][nc] === EMPTY) {
+                                if (jr>=0 && jr<BOARD_SIZE && jc>=0 && jc<BOARD_SIZE && board[jr][jc] !== EMPTY) {
+                                    const enemy = board[jr][jc];
+                                    if ((forWhite && isBlack(enemy)) || (!forWhite && isWhite(enemy))) {
+                                        moves.push({ 
+                                            fromRow: r, fromCol: c, toRow: nr, toCol: nc, 
+                                            jumpRow: jr, jumpCol: jc,
+                                            isCapture: true 
+                                        });
+                                        hasAnyCapture = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!hasAnyCapture || ignoreCaptureRule || !onlyCaptures) {
+                    for (let r = 0; r < BOARD_SIZE; r++) {
+                        for (let c = 0; c < BOARD_SIZE; c++) {
+                            const piece = board[r][c];
+                            if (piece === EMPTY) continue;
+                            if (forWhite && !isWhite(piece)) continue;
+                            if (!forWhite && !isBlack(piece)) continue;
+
+                            const dirs = isKing(piece) ? [[-1,-1],[-1,1],[1,-1],[1,1]] : 
+                                        (forWhite ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]]);
+                            
+                            for (let [dr, dc] of dirs) {
+                                const nr = r + dr, nc = c + dc;
+                                if (nr>=0 && nr<BOARD_SIZE && nc>=0 && nc<BOARD_SIZE && board[nr][nc] === EMPTY) {
+                                    if (!hasAnyCapture || ignoreCaptureRule) {
+                                        moves.push({ 
+                                            fromRow: r, fromCol: c, toRow: nr, toCol: nc, 
+                                            jumpRow: -1, jumpCol: -1,
+                                            isCapture: false 
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (hasAnyCapture && !ignoreCaptureRule) {
+                    return moves.filter(m => m.isCapture === true);
+                }
+                return moves;
+            }
+
+            function getMovesFromCell(row, col, forWhite) {
+                const allMoves = generateAllMoves(forWhite, true);
+                return allMoves.filter(m => m.fromRow === row && m.fromCol === col);
+            }
+
+            function applyMove(move) {
+                const { fromRow, fromCol, toRow, toCol, jumpRow, jumpCol } = move;
+                const piece = board[fromRow][fromCol];
+                
+                board[toRow][toCol] = piece;
+                board[fromRow][fromCol] = EMPTY;
+                
+                if (jumpRow !== -1) {
+                    board[jumpRow][jumpCol] = EMPTY;
+                }
+
+                if (!isKing(piece)) {
+                    if (isWhite(piece) && toRow === 0) board[toRow][toCol] = WHITE_KING;
+                    if (isBlack(piece) && toRow === 7) board[toRow][toCol] = BLACK_KING;
+                }
+
+                if (jumpRow !== -1) {
+                    const newMoves = generateAllMoves(isWhite(piece), true)
+                        .filter(m => m.fromRow === toRow && m.fromCol === toCol && m.isCapture === true);
+                    if (newMoves.length > 0) {
+                        return { continueCapture: true, fromRow: toRow, fromCol: toCol, moves: newMoves };
+                    }
+                }
+                return { continueCapture: false };
+            }
+
+            // ========== ОЦЕНКА ПОЗИЦИИ ==========
+            function evaluateBoardAdvanced() {
+                let score = 0;
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        const piece = board[r][c];
+                        if (piece === EMPTY) continue;
+                        
+                        let value = 0;
+                        if (piece === WHITE_MAN) value = 1;
+                        if (piece === WHITE_KING) value = 6;
+                        if (piece === BLACK_MAN) value = -1;
+                        if (piece === BLACK_KING) value = -6;
+                        
+                        if (r >= 2 && r <= 5 && c >= 2 && c <= 5) {
+                            value += 0.4 * (value > 0 ? 1 : -1);
+                        }
+                        
+                        if (!isKing(piece)) {
+                            if (isWhite(piece) && r > 3) value += 0.3;
+                            if (isBlack(piece) && r < 4) value += 0.3;
+                        }
+                        
+                        if (c === 0 || c === 7) value -= 0.2 * (value > 0 ? 1 : -1);
+                        
+                        score += value;
+                    }
+                }
+                return score;
+            }
+
+            // ========== МИНИМАКС С АЛЬФА-БЕТА ==========
+            function minimax(depth, maximizingBlack, alpha = -Infinity, beta = Infinity) {
+                if (depth === 0) return evaluateBoardAdvanced();
+                
+                const moves = generateAllMoves(!maximizingBlack, true, true);
+                if (moves.length === 0) {
+                    return evaluateBoardAdvanced() * (maximizingBlack ? -1000 : 1000);
+                }
+                
+                moves.sort((a, b) => {
+                    if (a.isCapture && !b.isCapture) return -1;
+                    if (!a.isCapture && b.isCapture) return 1;
+                    return 0;
+                });
+
+                if (maximizingBlack) {
+                    let maxEval = -Infinity;
+                    for (let move of moves) {
+                        const snapshot = JSON.parse(JSON.stringify(board));
+                        applyMove(move);
+                        const evalScore = minimax(depth - 1, false, alpha, beta);
+                        board = JSON.parse(JSON.stringify(snapshot));
+                        maxEval = Math.max(maxEval, evalScore);
+                        alpha = Math.max(alpha, evalScore);
+                        if (beta <= alpha) break;
+                    }
+                    return maxEval;
+                } else {
+                    let minEval = Infinity;
+                    for (let move of moves) {
+                        const snapshot = JSON.parse(JSON.stringify(board));
+                        applyMove(move);
+                        const evalScore = minimax(depth - 1, true, alpha, beta);
+                        board = JSON.parse(JSON.stringify(snapshot));
+                        minEval = Math.min(minEval, evalScore);
+                        beta = Math.min(beta, evalScore);
+                        if (beta <= alpha) break;
+                    }
+                    return minEval;
+                }
+            }
+
+            // ========== ЧЕЛОВЕКОПОДОБНЫЙ ИИ ==========
+            function humanLikeBotMove() {
+                if (currentMode !== '1p' || whiteTurn || gameOver || isBotThinking) return;
+
+                const moves = generateAllMoves(false, true, false);
+                if (moves.length === 0) {
+                    checkVictory();
+                    return;
+                }
+
+                isBotThinking = true;
+                const thinkTime = 2000 + Math.random() * 2000;
+                
+                let thinkingFrames = 0;
+                const thinkingInterval = setInterval(() => {
+                    thinkingFrames++;
+                    if (thinkingFrames > 8) clearInterval(thinkingInterval);
+                    ctx.fillStyle = 'rgba(0,0,0,0.03)';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }, 250);
+
+                setTimeout(() => {
+                    clearInterval(thinkingInterval);
+                    
+                    if (gameOver) {
+                        isBotThinking = false;
+                        return;
+                    }
+
+                    let bestMove = null;
+                    let bestValue = -Infinity;
+
+                    for (let move of moves) {
+                        const snapshot = JSON.parse(JSON.stringify(board));
+                        applyMove(move);
+                        
+                        let moveValue;
+                        if (Math.random() < 0.05) {
+                            moveValue = minimax(2, false) - 8;
+                        } else {
+                            moveValue = minimax(6, false);
+                        }
+                        
+                        board = JSON.parse(JSON.stringify(snapshot));
+
+                        if (move.isCapture) moveValue += 4;
+                        
+                        const piece = board[move.fromRow][move.fromCol];
+                        if (isKing(piece)) {
+                            if (move.toRow > 1 && move.toRow < 6 && move.toCol > 1 && move.toCol < 6) {
+                                moveValue += 2;
+                            }
+                        }
+
+                        if (moveValue > bestValue) {
+                            bestValue = moveValue;
+                            bestMove = move;
+                        }
+                    }
+
+                    if (bestMove) {
+                        const result = applyMove(bestMove);
+                        
+                        if (result.continueCapture) {
+                            setTimeout(() => {
+                                humanLikeBotMove();
+                            }, 400);
+                        } else {
+                            whiteTurn = true;
+                            selectedRow = -1;
+                            validMoves = [];
+                            updateUI();
+                            if (!gameOver) checkVictory();
+                        }
+                    }
+                    
+                    isBotThinking = false;
+                    
+                    if (currentMode === '1p' && !whiteTurn && !gameOver) {
+                        humanLikeBotMove();
+                    }
+                }, thinkTime);
+            }
+
+            // ========== ПРОВЕРКА ПОБЕДЫ ==========
+            function checkVictory() {
+                const whiteMoves = generateAllMoves(true, true);
+                const blackMoves = generateAllMoves(false, true);
+                
+                if (whiteMoves.length === 0) {
+                    if (currentMode === 'online' && socket && onlineGameActive) {
+                        socket.emit('victory', { winner: 'black' });
+                    }
+                    showVictory('⚫ ЧЁРНЫЕ');
+                    return true;
+                }
+                if (blackMoves.length === 0) {
+                    if (currentMode === 'online' && socket && onlineGameActive) {
+                        socket.emit('victory', { winner: 'white' });
+                    }
+                    showVictory('⚪ БЕЛЫЕ');
+                    return true;
+                }
+                return false;
+            }
+
+            function showVictory(winnerText) {
+                gameOver = true;
+                victoryWinner.textContent = winnerText;
+                victoryWinner.className = 'victory-winner';
+                if (winnerText.includes('БЕЛЫЕ')) {
+                    victoryWinner.classList.add('victory-white');
+                } else {
+                    victoryWinner.classList.add('victory-black');
+                }
+                victoryOverlay.classList.add('show');
+            }
+
+            function hideVictory() {
+                victoryOverlay.classList.remove('show');
+            }
+
+            // ========== СИСТЕМА НИКНЕЙМОВ ==========
+            function initNicknameSystem() {
+                const savedNickname = localStorage.getItem('checkers_nickname');
+                if (savedNickname) {
+                    nicknameInput.value = savedNickname;
+                }
+                
+                nicknameInput.addEventListener('input', (e) => {
+                    const nickname = e.target.value.trim() || 'Аноним';
+                    localStorage.setItem('checkers_nickname', nickname);
+                    if (socket && socket.connected) {
+                        socket.emit('setNickname', nickname);
+                    }
+                });
+            }
+
+            // ========== ОНЛАЙН: ПОДКЛЮЧЕНИЕ К СЕРВЕРУ ==========
+            function connectOnline() {
+                if (socket) {
+                    socket.disconnect();
+                    socket = null;
+                }
+
+                connectionStatus.innerHTML = '🟡 Подключение к серверу...';
+
+                // ГЛОБАЛЬНОЕ ПОДКЛЮЧЕНИЕ - БЕЗ УКАЗАНИЯ АДРЕСА!
+                socket = io({
+                    transports: ['websocket', 'polling'],
+                    reconnection: true,
+                    reconnectionAttempts: 5,
+                    timeout: 10000
+                });
+
+                socket.on('connect', () => {
+                    console.log('✅ ПОДКЛЮЧЕНО! ID:', socket.id);
+                    connectionStatus.innerHTML = '🟢 Подключено к серверу';
+                    onlineConnected = true;
+                    onlineGameActive = true;
+                    
+                    const nickname = nicknameInput.value.trim() || 'Аноним';
+                    socket.emit('setNickname', nickname);
+                    socket.emit('getRooms');
+                });
+
+                socket.on('welcome', (data) => {
+                    console.log('👋', data.message);
+                });
+
+                socket.on('stats', (data) => {
+                    if (activePlayersCount) activePlayersCount.textContent = data.activePlayers || 0;
+                    if (activeRoomsCount) activeRoomsCount.textContent = data.activeRooms || 0;
+                });
+
+                socket.on('connect_error', (error) => {
+                    console.log('❌ Ошибка подключения:', error);
+                    connectionStatus.innerHTML = '🔴 Ошибка подключения к серверу';
+                });
+
+                socket.on('roomsList', (rooms) => {
+                    if (!rooms || rooms.length === 0) {
+                        roomsListContainer.innerHTML = '<div style="color: #a3e0ff; text-align: center;">🟡 Нет доступных комнат</div>';
+                        return;
+                    }
+                    
+                    let html = '';
+                    rooms.forEach(room => {
+                        html += `
+                            <div class="room-item">
+                                <div style="display: flex; flex-direction: column; gap: 4px;">
+                                    <span class="room-id">${room.id}</span>
+                                    <span class="room-host">👑 ${room.hostName}</span>
+                                </div>
+                                <button class="btn" style="padding: calc(8px * var(--scale-factor)) calc(16px * var(--scale-factor));" onclick="window.joinRoom('${room.id}')">
+                                    ➡️ Войти
+                                </button>
+                            </div>
+                        `;
+                    });
+                    roomsListContainer.innerHTML = html;
+                    
+                    window.joinRoom = (roomId) => {
+                        joinRoomInput.value = roomId;
+                        joinRoomBtn.click();
+                    };
+                });
+
+                socket.on('roomCreated', (data) => {
+                    currentRoom = data.roomId;
+                    isHost = true;
+                    currentRoomId.textContent = data.roomId;
+                    currentRoomInfo.classList.remove('hidden');
+                    roomStatus.innerHTML = '⏳ Ожидание игрока...';
+                });
+
+                socket.on('joinError', (error) => {
+                    alert(error);
+                });
+
+                socket.on('gameStart', (data) => {
+                    board = data.board;
+                    whiteTurn = data.turn === 'white';
+                    myColor = data.yourColor;
+                    gameOver = false;
+                    selectedRow = -1;
+                    validMoves = [];
+                    
+                    roomStatus.innerHTML = `🎮 Игра началась! Вы: ${myColor === 'white' ? '⚪ Белые' : '⚫ Чёрные'} vs ${data.opponentName || 'Соперник'}`;
+                    gameInterface.classList.remove('hidden');
+                    updateUI();
+                });
+
+                socket.on('yourColor', (color) => {
+                    myColor = color;
+                });
+
+                socket.on('opponentMove', (data) => {
+                    board = data.board;
+                    whiteTurn = data.turn === 'white';
+                    selectedRow = -1;
+                    validMoves = [];
+                    updateUI();
+                    checkVictory();
+                });
+
+                socket.on('opponentDisconnected', () => {
+                    alert('Соперник покинул игру');
+                    resetOnline();
+                    setMode('online');
+                });
+
+                socket.on('gameOver', (data) => {
+                    if (data.winner === 'white') {
+                        showVictory('⚪ БЕЛЫЕ');
+                    } else {
+                        showVictory('⚫ ЧЁРНЫЕ');
+                    }
+                });
+
+                socket.on('disconnect', () => {
+                    connectionStatus.innerHTML = '🔴 Отключено от сервера';
+                    onlineConnected = false;
+                    if (onlineGameActive) {
+                        alert('Потеряно соединение с сервером');
+                    }
+                    resetOnline();
+                });
+            }
+
+            function resetOnline() {
+                onlineConnected = false;
+                onlineGameActive = false;
+                myColor = null;
+                currentRoom = null;
+                isHost = false;
+                currentRoomInfo.classList.add('hidden');
+            }
+
+            function disconnectOnline() {
+                if (socket) {
+                    socket.emit('leaveRoom');
+                    socket.disconnect();
+                    socket = null;
+                }
+                resetOnline();
+            }
+
+            // ========== ОБРАБОТКА КЛИКА ПО ДОСКЕ ==========
+            function handleCanvasClick(e) {
+                if (gameOver) return;
+                
+                if (currentMode === 'online') {
+                    if (!onlineGameActive || !myColor) {
+                        alert('Сначала создайте или присоединитесь к комнате');
+                        return;
+                    }
+                    const isMyTurn = (whiteTurn && myColor === 'white') || (!whiteTurn && myColor === 'black');
+                    if (!isMyTurn) {
+                        alert('Сейчас ход соперника');
+                        return;
+                    }
+                }
+                
+                if (currentMode === '1p' && (!whiteTurn || isBotThinking)) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const scale = canvas.width / rect.width;
+                const x = (e.clientX - rect.left) * scale;
+                const y = (e.clientY - rect.top) * scale;
+                const cellSize = canvas.width / BOARD_SIZE;
+                const col = Math.floor(x / cellSize);
+                const row = Math.floor(y / cellSize);
+                if (row < 0 || row >= 8 || col < 0 || col >= 8) return;
+
+                const piece = board[row][col];
+
+                if (selectedRow === -1) {
+                    if (piece !== EMPTY) {
+                        if ((whiteTurn && isWhite(piece)) || (!whiteTurn && isBlack(piece))) {
+                            selectedRow = row;
+                            selectedCol = col;
+                            validMoves = getMovesFromCell(row, col, whiteTurn);
+                        }
+                    }
+                    drawBoard();
+                    return;
+                }
+
+                if (selectedRow !== -1) {
+                    const move = validMoves.find(m => m.toRow === row && m.toCol === col);
+                    if (move) {
+                        const result = applyMove(move);
+                        if (!result.continueCapture) {
+                            whiteTurn = !whiteTurn;
+                            selectedRow = -1;
+                            selectedCol = -1;
+                            validMoves = [];
+                        } else {
+                            selectedRow = result.fromRow;
+                            selectedCol = result.fromCol;
+                            validMoves = result.moves;
+                        }
+                        updateUI();
+
+                        if (currentMode === 'online' && socket && onlineGameActive) {
+                            socket.emit('makeMove', {
+                                board: board,
+                                turn: whiteTurn ? 'white' : 'black'
+                            });
+                        }
+
+                        if (!gameOver) {
+                            if (checkVictory()) return;
+                        }
+
+                        if (currentMode === '1p' && !whiteTurn && !gameOver) {
+                            humanLikeBotMove();
+                        }
+                    } else {
+                        selectedRow = -1;
+                        selectedCol = -1;
+                        validMoves = [];
+                    }
+                    drawBoard();
+                }
+            }
+
+            // ========== ОТРИСОВКА ДОСКИ ==========
+            function drawBoard() {
+                const cellSize = canvas.width / BOARD_SIZE;
+                
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        ctx.fillStyle = (r + c) % 2 === 0 ? '#eed9b2' : '#6b4f32';
+                        ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
+                    }
+                }
+
+                if (selectedRow !== -1 && !gameOver) {
+                    ctx.fillStyle = 'rgba(255, 220, 80, 0.55)';
+                    ctx.fillRect(selectedCol * cellSize, selectedRow * cellSize, cellSize, cellSize);
+                }
+
+                for (let mv of validMoves) {
+                    ctx.fillStyle = 'rgba(30, 200, 70, 0.5)';
+                    ctx.beginPath();
+                    ctx.arc(mv.toCol * cellSize + cellSize/2, mv.toRow * cellSize + cellSize/2, cellSize/3.2, 0, 2*Math.PI);
+                    ctx.fill();
+                }
+
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    for (let c = 0; c < BOARD_SIZE; c++) {
+                        const piece = board[r][c];
+                        if (piece === EMPTY) continue;
+                        const x = c * cellSize + cellSize/2;
+                        const y = r * cellSize + cellSize/2;
+                        const rad = cellSize * 0.38;
+                        
+                        ctx.shadowBlur = 8;
+                        ctx.shadowColor = '#222';
+                        ctx.beginPath();
+                        ctx.arc(x, y, rad, 0, 2 * Math.PI);
+                        ctx.fillStyle = isWhite(piece) ? '#fff9e6' : '#2a2a2a';
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                        ctx.strokeStyle = '#3a3a3a';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        
+                        if (isKing(piece)) {
+                            ctx.font = `bold ${cellSize * 0.45}px "Segoe UI"`;
+                            ctx.fillStyle = '#FFBF00';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText('👑', x, y);
+                        }
+                    }
+                }
+            }
+
+            function updateUI() {
+                turnSpan.innerHTML = whiteTurn ? '⚪ Ход: Белые' : '⚫ Ход: Чёрные';
+                const moves = generateAllMoves(whiteTurn, true);
+                const hasCapture = moves.some(m => m.isCapture);
+                captureHint.innerHTML = hasCapture ? '🔥 РУБИТЬ ОБЯЗАТЕЛЬНО!' : '✅ Можно ходить';
+                drawBoard();
+            }
+
+            // ========== ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ ==========
+            function setMode(mode) {
+                if (currentMode === 'online' && mode !== 'online') {
+                    disconnectOnline();
+                }
+                
+                currentMode = mode;
+                
+                mode1p.classList.remove('active');
+                mode2p.classList.remove('active');
+                modeOnline.classList.remove('active');
+                
+                if (mode === '1p') {
+                    mode1p.classList.add('active');
+                    gameInterface.classList.remove('hidden');
+                    onlineMenu.classList.add('hidden');
+                    restartGame();
+                }
+                if (mode === '2p') {
+                    mode2p.classList.add('active');
+                    gameInterface.classList.remove('hidden');
+                    onlineMenu.classList.add('hidden');
+                    restartGame();
+                }
+                if (mode === 'online') {
+                    modeOnline.classList.add('active');
+                    gameInterface.classList.remove('hidden');
+                    onlineMenu.classList.remove('hidden');
+                    initBoard();
+                    updateUI();
+                    connectOnline();
+                }
+            }
+
+            // ========== РЕСТАРТ ==========
+            function restartGame() {
+                if (currentMode === 'online') {
+                    disconnectOnline();
+                    setMode('online');
+                } else {
+                    hideVictory();
+                    initBoard();
+                    whiteTurn = true;
+                    selectedRow = -1;
+                    validMoves = [];
+                    gameOver = false;
+                    isBotThinking = false;
+                    updateUI();
+                }
+            }
+
+            // ========== ПОДПИСКА НА СОБЫТИЯ ==========
+            function bindEvents() {
+                canvas.addEventListener('click', handleCanvasClick);
+                
+                mode1p.addEventListener('click', () => setMode('1p'));
+                mode2p.addEventListener('click', () => setMode('2p'));
+                modeOnline.addEventListener('click', () => setMode('online'));
+                
+                restartBtn.addEventListener('click', restartGame);
+                victoryRestartBtn.addEventListener('click', restartGame);
+                
+                createRoomBtn.addEventListener('click', () => {
+                    if (socket && onlineConnected) {
+                        socket.emit('createRoom', {
+                            roomName: `${nicknameInput.value.trim() || 'Игрок'}srv`
+                        });
+                    } else {
+                        alert('Нет подключения к серверу');
+                    }
+                });
+                
+                joinRoomBtn.addEventListener('click', () => {
+                    const roomId = joinRoomInput.value.trim().toUpperCase();
+                    if (roomId.length === 6 && socket && onlineConnected) {
+                        socket.emit('joinRoom', roomId);
+                        joinRoomInput.value = '';
+                    } else {
+                        alert('Введите корректный ID комнаты (6 символов)');
+                    }
+                });
+                
+                copyRoomIdBtn.addEventListener('click', () => {
+                    navigator.clipboard.writeText(currentRoomId.textContent);
+                    alert('ID комнаты скопирован!');
+                });
+                
+                leaveRoomBtn.addEventListener('click', () => {
+                    if (socket) {
+                        socket.emit('leaveRoom');
+                        currentRoomInfo.classList.add('hidden');
+                        currentRoom = null;
+                    }
+                });
+                
+                refreshRoomsBtn.addEventListener('click', () => {
+                    if (socket && onlineConnected) {
+                        socket.emit('getRooms');
+                    }
+                });
+                
+                joinRoomInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') joinRoomBtn.click();
+                });
+            }
+
+            // ========== ИНИЦИАЛИЗАЦИЯ ==========
+            initBoard();
+            bindEvents();
+            updateUI();
+            initNicknameSystem();
+        })();
+    </script>
+</body>
+</html>
